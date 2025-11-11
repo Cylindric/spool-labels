@@ -13,13 +13,15 @@ def sample_spool_data():
             "id": "test-id-1",
             "spool_url": "https://spooldb.com/s/ABC123",
             "brand": "Test Brand",
-            "material": "PLA"
+            "material": "PLA",
+            "color": "Red"
         },
         {
             "id": "test-id-2",
             "spool_url": "https://spooldb.com/s/XYZ789",
             "brand": "Another Brand",
-            "material": "PETG"
+            "material": "PETG",
+            "color": "Blue"
         }
     ]
 

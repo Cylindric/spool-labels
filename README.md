@@ -62,6 +62,7 @@ spool-labels <input_file> <output_dir> [options]
   - M = ~15% error correction
   - Q = ~25% error correction
   - H = ~30% error correction
+- `--add-label` / `--no-label` - Add color text label to the right of QR code (default: no-label)
 - `-v, --verbose` - Enable verbose output
 - `--version` - Show version and exit
 - `-h, --help` - Show help message
@@ -76,6 +77,11 @@ spool-labels data/my-spools.json output/ --box-size 15
 **Use high error correction for better scanning reliability:**
 ```bash
 spool-labels data/my-spools.json output/ --error-correction H
+```
+
+**Add color text labels for easy identification:**
+```bash
+spool-labels data/my-spools.json output/ --add-label
 ```
 
 **Enable verbose logging:**

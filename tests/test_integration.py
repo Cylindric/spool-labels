@@ -107,3 +107,83 @@ class TestSpoolLabelGenerator:
         
         assert success_count == 2
         assert len(errors) == 0
+
+    def test_generate_all_with_labels(self, sample_json_file, tmp_path):
+        """Test generating QR codes with color labels."""
+        output_dir = tmp_path / "qr_output_labeled"
+        
+        generator = SpoolLabelGenerator(
+            input_file=sample_json_file,
+            output_dir=output_dir,
+            add_label=True
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 2
+        # No errors expected since sample data has color fields
+        assert len(errors) == 0
+        
+        # Check that files were created
+        output_files = list(output_dir.glob("*.png"))
+        assert len(output_files) == 2
+        
+        # Verify images are wider (have labels)
+        from PIL import Image
+        for file in output_files:
+            img = Image.open(file)
+            # Labeled images should be wider than 200x200 default QR
+            assert img.width > 200
+
+    def test_generate_all_with_labels_missing_color(self, tmp_path):
+        """Test generating QR codes with labels when color field is missing."""
+        import json
+        
+        # Create test data without color field
+        test_data = [
+            {
+                "id": "test-1",
+                "spool_url": "https://example.com/1"
+            }
+        ]
+        
+        json_file = tmp_path / "no_color.json"
+        with open(json_file, 'w') as f:
+            json.dump(test_data, f)
+        
+        output_dir = tmp_path / "qr_output"
+        
+        generator = SpoolLabelGenerator(
+            input_file=json_file,
+            output_dir=output_dir,
+            add_label=True
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        # Should still succeed but with a warning
+        assert success_count == 1
+        assert len(errors) == 1
+        assert "Missing or empty 'color' field" in errors[0]
+
+    def test_generate_all_with_labels_disabled(self, sample_json_file, tmp_path):
+        """Test that labels are not added when disabled."""
+        output_dir = tmp_path / "qr_output_no_label"
+        
+        generator = SpoolLabelGenerator(
+            input_file=sample_json_file,
+            output_dir=output_dir,
+            add_label=False
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 2
+        
+        # Verify images are standard QR size (not wider)
+        from PIL import Image
+        output_files = list(output_dir.glob("*.png"))
+        for file in output_files:
+            img = Image.open(file)
+            # Standard QR images should be square or close to square
+            assert abs(img.width - img.height) < 50

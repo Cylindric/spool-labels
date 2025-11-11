@@ -48,6 +48,12 @@ def setup_logging(verbose: bool = False) -> None:
     help='QR code error correction level: L=7%, M=15%, Q=25%, H=30%'
 )
 @click.option(
+    '--add-label/--no-label',
+    default=False,
+    show_default=True,
+    help='Add color text label to the right of QR code'
+)
+@click.option(
     '-v', '--verbose',
     is_flag=True,
     help='Enable verbose output'
@@ -58,6 +64,7 @@ def main(
     output_dir: Path,
     box_size: int,
     error_correction: str,
+    add_label: bool,
     verbose: bool
 ) -> int:
     """Generate QR code labels for filament spools from SpoolDB data.
@@ -73,6 +80,9 @@ def main(
       # Use high error correction
       spool-labels data/my-spools.json output/ --error-correction H
     
+      # Add color text labels
+      spool-labels data/my-spools.json output/ --add-label
+    
     For more information, visit: https://github.com/yourusername/spool-labels
     """
     setup_logging(verbose)
@@ -81,13 +91,16 @@ def main(
     
     logger.info(f"Reading spool data from: {input_file}")
     logger.info(f"Output directory: {output_dir}")
+    if add_label:
+        logger.info("Label generation: enabled")
     
     # Create generator and process spools
     generator = SpoolLabelGenerator(
         input_file=input_file,
         output_dir=output_dir,
         box_size=box_size,
-        error_correction=error_correction.upper()
+        error_correction=error_correction.upper(),
+        add_label=add_label
     )
     
     success_count, errors = generator.generate_all()

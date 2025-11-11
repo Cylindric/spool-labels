@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import qrcode
+from PIL import Image, ImageDraw, ImageFont
 from qrcode.image.pil import PilImage
 
 logger = logging.getLogger(__name__)
@@ -120,6 +121,78 @@ class QRCodeGenerator:
         return img
 
 
+class LabelGenerator:
+    """Generate text labels for QR code images."""
+
+    def __init__(self, font_size: int = 20, padding: int = 20):
+        """Initialize label generator.
+        
+        Args:
+            font_size: Font size for the label text (default: 20)
+            padding: Padding between QR code and label in pixels (default: 20)
+        """
+        self.font_size = font_size
+        self.padding = padding
+        self.font = self._load_font()
+
+    def _load_font(self) -> ImageFont.FreeTypeFont:
+        """Load a font for text rendering.
+        
+        Returns:
+            PIL ImageFont object
+        """
+        try:
+            # Try to use a default system font
+            return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", self.font_size)
+        except (IOError, OSError):
+            try:
+                # Try alternative common font
+                return ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", self.font_size)
+            except (IOError, OSError):
+                # Fall back to default font
+                return ImageFont.load_default()
+
+    def add_label(self, qr_image: PilImage, label_text: str) -> Image.Image:
+        """Add a text label to the right of a QR code image.
+        
+        Args:
+            qr_image: The QR code image
+            label_text: Text to display in the label
+            
+        Returns:
+            New PIL Image with QR code and label combined
+        """
+        # Convert QR image to RGB if needed
+        if qr_image.mode != 'RGB':
+            qr_image = qr_image.convert('RGB')
+        
+        # Calculate text dimensions
+        draw = ImageDraw.Draw(qr_image)
+        bbox = draw.textbbox((0, 0), label_text, font=self.font)
+        text_width = bbox[2] - bbox[0]
+        text_height = bbox[3] - bbox[1]
+        
+        # Calculate new image dimensions
+        qr_width, qr_height = qr_image.size
+        new_width = qr_width + self.padding + text_width + self.padding
+        new_height = max(qr_height, text_height + 2 * self.padding)
+        
+        # Create new image with white background
+        new_image = Image.new('RGB', (new_width, new_height), 'white')
+        
+        # Paste QR code on the left
+        qr_y_offset = (new_height - qr_height) // 2
+        new_image.paste(qr_image, (0, qr_y_offset))
+        
+        # Draw text on the right
+        draw = ImageDraw.Draw(new_image)
+        text_x = qr_width + self.padding
+        text_y = (new_height - text_height) // 2
+        draw.text((text_x, text_y), label_text, fill='black', font=self.font)
+        
+        return new_image
+
+
 class OutputManager:
     """Manage output directory and file operations."""
 
@@ -218,7 +291,7 @@ class SpoolLabelGenerator:
     """Main class coordinating QR code generation from spool data."""
 
     def __init__(self, input_file: Path, output_dir: Path, 
-                 box_size: int = 10, error_correction: str = 'M'):
+                 box_size: int = 10, error_correction: str = 'M', add_label: bool = False):
         """Initialize the spool label generator.
         
         Args:
@@ -226,10 +299,13 @@ class SpoolLabelGenerator:
             output_dir: Directory where QR codes will be saved
             box_size: Size of each QR code box in pixels
             error_correction: Error correction level ('L', 'M', 'Q', 'H')
+            add_label: Whether to add color text labels to images
         """
         self.reader = SpoolDataReader(input_file)
         self.qr_generator = QRCodeGenerator(box_size=box_size, error_correction=error_correction)
         self.output_manager = OutputManager(output_dir)
+        self.add_label = add_label
+        self.label_generator = LabelGenerator() if add_label else None
 
     def generate_all(self) -> Tuple[int, List[str]]:
         """Generate QR codes for all spools in the input file.
@@ -264,6 +340,16 @@ class SpoolLabelGenerator:
                 try:
                     url = spool['spool_url']
                     qr_image = self.qr_generator.generate(url)
+                    
+                    # Add label if enabled
+                    if self.add_label:
+                        color = spool.get('color')
+                        if color:
+                            qr_image = self.label_generator.add_label(qr_image, color)
+                        else:
+                            warning = f"Entry {idx}: Missing or empty 'color' field, skipping label"
+                            logger.warning(warning)
+                            errors.append(warning)
                     
                     filename = self.output_manager.generate_filename(spool, idx)
                     output_path = self.output_manager.save_image(qr_image, filename)
