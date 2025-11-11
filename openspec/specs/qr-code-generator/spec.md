@@ -64,7 +64,7 @@ The system SHALL name output files using a consistent, identifiable naming schem
 - **THEN** special characters are sanitized to create valid filenames
 
 ### Requirement: CLI Interface
-The system SHALL provide a command-line interface for executing QR code generation.
+The system SHALL provide a command-line interface using the Click library for executing QR code generation with improved user experience and flexible argument parsing.
 
 #### Scenario: Required arguments provided
 - **WHEN** the CLI is invoked with input file and output directory arguments
@@ -76,7 +76,19 @@ The system SHALL provide a command-line interface for executing QR code generati
 
 #### Scenario: Help command
 - **WHEN** the CLI is invoked with a help flag
-- **THEN** the system displays usage instructions and available options
+- **THEN** the system displays usage instructions and available options with improved formatting
+
+#### Scenario: Optional parameters
+- **WHEN** the CLI is invoked with optional parameters (box-size, error-correction, verbose)
+- **THEN** the system applies those settings during QR code generation
+
+#### Scenario: Version information
+- **WHEN** the CLI is invoked with the version flag
+- **THEN** the system displays version information and exits
+
+#### Scenario: Invalid argument types
+- **WHEN** the CLI is invoked with invalid argument types (e.g., non-integer box-size)
+- **THEN** the system displays a clear error message with type expectations
 
 ### Requirement: Error Handling and Reporting
 The system SHALL provide clear error messages for common failure scenarios.
