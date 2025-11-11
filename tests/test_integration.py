@@ -1,0 +1,109 @@
+"""Integration tests for SpoolLabelGenerator."""
+
+import pytest
+from pathlib import Path
+
+from spool_labels.generator import SpoolLabelGenerator
+
+
+class TestSpoolLabelGenerator:
+    """Integration test cases for SpoolLabelGenerator."""
+
+    def test_generate_all_success(self, sample_json_file, tmp_path):
+        """Test generating QR codes for all spools successfully."""
+        output_dir = tmp_path / "qr_output"
+        
+        generator = SpoolLabelGenerator(
+            input_file=sample_json_file,
+            output_dir=output_dir
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 2
+        assert len(errors) == 0
+        assert output_dir.exists()
+        
+        # Check that files were created
+        output_files = list(output_dir.glob("*.png"))
+        assert len(output_files) == 2
+
+    def test_generate_all_creates_output_dir(self, sample_json_file, tmp_path):
+        """Test that output directory is created if it doesn't exist."""
+        output_dir = tmp_path / "new_dir" / "qr_output"
+        
+        assert not output_dir.exists()
+        
+        generator = SpoolLabelGenerator(
+            input_file=sample_json_file,
+            output_dir=output_dir
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        assert output_dir.exists()
+        assert success_count == 2
+
+    def test_generate_all_with_invalid_entries(self, tmp_path):
+        """Test generating QR codes with some invalid entries."""
+        import json
+        
+        # Create JSON with mixed valid/invalid entries
+        json_file = tmp_path / "mixed.json"
+        data = [
+            {"id": "1", "spool_url": "https://example.com/1"},
+            {"id": "2"},  # Missing spool_url
+            {"id": "3", "spool_url": "https://example.com/3"},
+        ]
+        with open(json_file, 'w') as f:
+            json.dump(data, f)
+        
+        output_dir = tmp_path / "output"
+        generator = SpoolLabelGenerator(json_file, output_dir)
+        
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 2
+        assert len(errors) == 1  # One warning about skipped entry
+        
+        output_files = list(output_dir.glob("*.png"))
+        assert len(output_files) == 2
+
+    def test_generate_all_nonexistent_file(self, tmp_path):
+        """Test generating from non-existent file."""
+        nonexistent = tmp_path / "does_not_exist.json"
+        output_dir = tmp_path / "output"
+        
+        generator = SpoolLabelGenerator(nonexistent, output_dir)
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 0
+        assert len(errors) > 0
+        assert "not found" in errors[0].lower()
+
+    def test_generate_all_invalid_json(self, invalid_json_file, tmp_path):
+        """Test generating from invalid JSON file."""
+        output_dir = tmp_path / "output"
+        
+        generator = SpoolLabelGenerator(invalid_json_file, output_dir)
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 0
+        assert len(errors) > 0
+        assert "json" in errors[0].lower()
+
+    def test_generate_all_with_custom_settings(self, sample_json_file, tmp_path):
+        """Test generating with custom box size and error correction."""
+        output_dir = tmp_path / "output"
+        
+        generator = SpoolLabelGenerator(
+            input_file=sample_json_file,
+            output_dir=output_dir,
+            box_size=15,
+            error_correction='H'
+        )
+        
+        success_count, errors = generator.generate_all()
+        
+        assert success_count == 2
+        assert len(errors) == 0
